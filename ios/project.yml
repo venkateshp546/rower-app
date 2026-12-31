@@ -1,0 +1,19 @@
+name: RowerApp
+options:
+  bundleIdPrefix: com.vtsapps
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  RowerApp:
+    type: application
+    platform: iOS
+    sources: [Sources/RowerApp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vtsapps.rowerapp
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Info.plist
