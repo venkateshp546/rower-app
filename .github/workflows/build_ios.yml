@@ -1,0 +1,61 @@
+name: Build iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/build_ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: 3.47.7
+          cache: true
+
+      # The ios/ folder is generated here; existing lib/ and pubspec.yaml are kept.
+      - name: Generate iOS project
+        working-directory: app
+        run: |
+          flutter create --platforms ios --org com.venkateshp546 --project-name rower_app .
+          rm -rf test
+          flutter pub add health
+          P=ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSHealthShareUsageDescription string 'Read your workouts from Apple Health.'" $P
+          /usr/libexec/PlistBuddy -c "Add :NSHealthUpdateUsageDescription string 'Save your rowing workouts to Apple Health.'" $P
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Rower Test" $P
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*/IPHONEOS_DEPLOYMENT_TARGET = 16.0/g' ios/Runner.xcodeproj/project.pbxproj
+          if [ -f ios/Podfile ]; then sed -i '' "s/^# *platform :ios.*/platform :ios, '16.0'/" ios/Podfile; fi
+
+      - name: Build iOS app (unsigned)
+        working-directory: app
+        run: flutter build ios --release --no-codesign
+
+      # An unsigned build carries no entitlements, so ad-hoc sign to embed HealthKit
+      # for the re-signer (Signulous) to see.
+      - name: Embed HealthKit entitlement and package IPA
+        working-directory: app
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          for f in $APP/Frameworks/*; do codesign -f -s - "$f"; done
+          codesign -f -s - --entitlements ios-config/Runner.entitlements $APP
+          codesign -d --entitlements - $APP | tee entitlements.txt
+          grep -q com.apple.developer.healthkit entitlements.txt
+          mkdir -p build/Payload
+          cp -R $APP build/Payload/
+          cd build && zip -r -q -y RowerTest.ipa Payload
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ios-latest -y --cleanup-tag || true
+          gh release create ios-latest app/build/RowerTest.ipa --target "$GITHUB_SHA" --title "Rower Test (unsigned)" --notes "Sign with Signulous. Built from $GITHUB_SHA." --latest
