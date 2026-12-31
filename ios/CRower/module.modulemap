@@ -1,0 +1,4 @@
+module CRower {
+    header "rower_core.h"
+    export *
+}

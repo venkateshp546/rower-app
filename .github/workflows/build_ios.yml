@@ -3,7 +3,7 @@ name: Build iOS
 on:
   push:
     branches: [main]
-    paths: ['ios/**', '.github/workflows/build_ios.yml']
+    paths: ['core/**', 'ios/**', '.github/workflows/build_ios.yml']
   workflow_dispatch:
 
 permissions:
@@ -15,6 +15,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      - name: Test and build Rust core
+        working-directory: core
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        run: |
+          cargo test
+          rustup target add aarch64-apple-ios
+          cargo build --release --target aarch64-apple-ios
 
       - name: Generate Xcode project
         working-directory: ios
@@ -28,7 +37,7 @@ jobs:
           set -o pipefail
           xcodebuild build -project RowerApp.xcodeproj -scheme RowerApp -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -80
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee build.log | tail -40 || { grep -E 'error:' build.log; exit 1; }
 
       # Ad-hoc sign so the HealthKit entitlement is embedded for Signulous.
       - name: Embed entitlement and package IPA
@@ -36,6 +45,7 @@ jobs:
         run: |
           APP=build/DerivedData/Build/Products/Release-iphoneos/RowerApp.app
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' $APP/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' $APP/Info.plist
           /usr/libexec/PlistBuddy -c 'Print :NSHealthUpdateUsageDescription' $APP/Info.plist
           codesign -f -s - --entitlements App.entitlements $APP
           codesign -d --entitlements - $APP | tee entitlements.txt
@@ -49,4 +59,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete ios-latest -y --cleanup-tag || true
-          gh release create ios-latest ios/build/RowerApp.ipa --target "$GITHUB_SHA" --title "Rower Test (unsigned)" --notes "Sign with Signulous. Built from $GITHUB_SHA." --latest
+          gh release create ios-latest ios/build/RowerApp.ipa --target "$GITHUB_SHA" --title "Rower (unsigned)" --notes "Sign with Signulous. Built from $GITHUB_SHA." --latest

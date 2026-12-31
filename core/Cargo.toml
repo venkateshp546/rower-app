@@ -1,0 +1,11 @@
+[package]
+name = "rower_core"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[profile.release]
+lto = true
+strip = false

@@ -2,11 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleDisplayName</key><string>Rower Test</string>
-  <key>CFBundleShortVersionString</key><string>0.0.1</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>UILaunchScreen</key><dict/>
-  <key>NSHealthShareUsageDescription</key><string>Reads your workouts from Apple Health.</string>
-  <key>NSHealthUpdateUsageDescription</key><string>Saves your rowing workouts to Apple Health.</string>
+    <key>CFBundleDisplayName</key>
+    <string>Rower</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>2</string>
+    <key>UILaunchScreen</key>
+    <dict/>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Rower reads live data from your rowing machine over Bluetooth.</string>
+    <key>NSHealthShareUsageDescription</key>
+    <string>Rower uses Apple Health to record your rowing workouts.</string>
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>Rower saves your rowing workouts to Apple Health.</string>
 </dict>
 </plist>

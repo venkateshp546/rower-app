@@ -12,8 +12,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vtsapps.rowerapp
         SWIFT_VERSION: "5.0"
-        MARKETING_VERSION: "0.0.1"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "2"
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Info.plist
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/CRower
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/../core/target/aarch64-apple-ios/release
+        OTHER_LDFLAGS: -lrower_core

@@ -1,2 +1,5 @@
 ios/.build/
 ios/xtool/
+ios/build/
+ios/*.xcodeproj/
+core/target/
