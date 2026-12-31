@@ -36,17 +36,24 @@ final class RowModel: ObservableObject {
     private var last: (meters: Int?, strokes: Int?, kcal: Int?) = (nil, nil, nil)
     private var lastData = Date.distantPast
     private var lastMovement = Date.distantPast
+    /// A workout is saved by itself after this long without a stroke.
+    private let autoSaveAfter: TimeInterval = 60
     private let file = URL.documentsDirectory.appending(path: "workouts.json")
+    /// The workout in progress, kept on disk in case iOS closes the app before it is saved.
+    private let draft = URL.documentsDirectory.appending(path: "draft.json")
 
     init() {
         if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([Workout].self, from: data) {
             history = saved
         }
+        if let data = try? Data(contentsOf: draft), let unsaved = try? JSONDecoder().decode(Workout.self, from: data) {
+            save(unsaved)
+        }
         bluetooth.onSample = { [weak self] sample in
             MainActor.assumeIsolated { self?.take(sample) }
         }
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.dropStale() }
+            MainActor.assumeIsolated { self?.tick() }
         }
     }
 
@@ -80,32 +87,47 @@ final class RowModel: ObservableObject {
         meters += m
         strokes += st
         kcal += k
+        if let workout = current(), let data = try? JSONEncoder().encode(workout) {
+            try? data.write(to: draft, options: .atomic)
+        }
     }
 
-    private func dropStale() {
+    private func tick() {
         if Date().timeIntervalSince(lastData) > 6 {
             rate = nil
             pace = nil
             power = nil
         }
+        if startedAt != nil && Date().timeIntervalSince(lastMovement) > autoSaveAfter {
+            finish()
+        }
     }
 
-    /// Saves the workout, ending at the last stroke so idle time afterwards is not counted.
+    /// The workout so far, ending at the last stroke so idle time afterwards is not counted.
+    private func current() -> Workout? {
+        guard let start = startedAt else { return nil }
+        return Workout(start: start, end: max(lastMovement, start.addingTimeInterval(1)), meters: meters, strokes: strokes, kcal: kcal)
+    }
+
     func finish() {
-        guard let start = startedAt else { return }
-        let workout = Workout(start: start, end: max(lastMovement, start.addingTimeInterval(1)), meters: meters, strokes: strokes, kcal: kcal)
-        history.insert(workout, at: 0)
-        do {
-            try JSONEncoder().encode(history).write(to: file, options: .atomic)
-            message = "Saved on this iPhone"
-        } catch {
-            message = "Could not save: \(error.localizedDescription)"
-        }
+        guard let workout = current() else { return }
         startedAt = nil
         meters = 0
         strokes = 0
         kcal = 0
         UIApplication.shared.isIdleTimerDisabled = false
+        save(workout)
+    }
+
+    private func save(_ workout: Workout) {
+        history.insert(workout, at: 0)
+        do {
+            try JSONEncoder().encode(history).write(to: file, options: .atomic)
+            try? FileManager.default.removeItem(at: draft)
+            message = "Saved on this iPhone"
+        } catch {
+            message = "Could not save: \(error.localizedDescription)"
+        }
         Task { await saveToHealth(workout) }
     }
 
